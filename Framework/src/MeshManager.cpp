@@ -1942,7 +1942,7 @@ bool MeshManager::Update
 
 		if (!m_ClasResultBB.InitAsAccelerationStructure(
 			pDevice,
-			prebuildClasInfo.ScratchDataSizeInBytes * m_MeshletCount,
+			prebuildClasInfo.ResultDataMaxSizeInBytes,
 			nullptr,
 			L"ClasResultBB"
 		))
