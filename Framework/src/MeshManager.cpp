@@ -565,6 +565,9 @@ bool MeshManager::Update
 	};
 	std::vector<DxrClasInputData> dxrClasInputDatas;
 
+	std::vector<D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS> dxrBlasArgs;
+	dxrBlasArgs.reserve(meshCount);
+
 	CbMeshesDescHeapIndices meshesDescHeapIndices = {};
 	CbMeshesDescHeapIndicesForPathTracing meshesDescHeapIndicesForPathTracing = {};
 
@@ -956,6 +959,14 @@ bool MeshManager::Update
 
 				dxrClasInputDatas.emplace_back(data);
 			}
+
+			D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS blasArgs = {};
+			//TODO: clasの数ってカリング後の数ではないのか？元の数で大丈夫？
+			blasArgs.ClasAddressCount = static_cast<UINT>(localMeshletCount);
+			blasArgs.ClasAddressStride = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
+			blasArgs.ClasAddressArray = 0; // CLASのGPUVAはm_ClasAddressesBBに格納するのでここでは0を指定する
+
+			dxrBlasArgs.emplace_back(blasArgs);
 		}
 
 		validMeshIdx++;
@@ -2032,6 +2043,20 @@ bool MeshManager::Update
 			blasResultSize += alignedBlasSize;
 		}
 
+		if (!m_ClusterBlasScratchBB.InitAsByteAddressBuffer(
+			pDevice,
+			std::max(prebuildBlasInfo.ScratchDataSizeInBytes, 256ULL),
+			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
+			nullptr,
+			nullptr,
+			L"ClusterBlasScratchBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
 		if (!m_ClusterBlasResultBB.InitAsAccelerationStructure(
 			pDevice,
 			blasResultSize,
@@ -2040,6 +2065,38 @@ bool MeshManager::Update
 		))
 		{
 			ELOG("Error : Resource::InitAsAccelerationStructure() Failed.");
+			return false;
+		}
+
+		size_t clasAddressOffset = 0;
+		for (D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS& blasArg : dxrBlasArgs)
+		{
+			blasArg.ClasAddressArray = m_ClasDestAddressBB.GetResource()->GetGPUVirtualAddress() + clasAddressOffset;
+			clasAddressOffset += sizeof(D3D12_GPU_VIRTUAL_ADDRESS) * blasArg.ClasAddressCount;
+		}
+
+		if (!m_ClusterBlasArgsBB.InitAsByteAddressBuffer(
+			pDevice,
+			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
+			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
+			nullptr,
+			nullptr,
+			L"ClusterBlasArgsBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		if (!m_ClusterBlasArgsBB.UploadBufferData(
+			pDevice,
+			pCmdList,
+			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
+			dxrBlasArgs.data()
+		))
+		{
+			ELOG("Error : Resource::UploadBufferTypeData() Failed.");
 			return false;
 		}
 
