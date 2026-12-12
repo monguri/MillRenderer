@@ -119,33 +119,34 @@ uint GetSbMeshletAABBInfoDescHeapIndex(uint meshIdx)
 }
 
 // InverseZ、InfinitePlane
-bool frustumCull(float3 aabbNdcPos[8])
+bool frustumCull(float4 aabbClipPos[8])
 {
-	//TODO: AABBがフラスタムを囲むように交差する場合は考慮してない
+	// 8頂点がすべてフラスタム外にあってもAABBがフラスタムを交差している場合は表示する必要がある
+	// よって8頂点が同じ平面の外側にあるかどうかを判定する
 
-	// AABBの8頂点のうち、1つでもフラスタム内にあれば交差している
-	bool isIntersecting = false;
+	bool outsideLeft = true;
+	bool outsideRight = true;
+	bool outsideBottom = true;
+	bool outsideTop = true;
+	bool outsideNear = true;
+	bool outsideFar = true;
+
 	for (uint i = 0; i < 8; i++)
 	{
-		if (aabbNdcPos[i].x < -1.0f || aabbNdcPos[i].x > 1.0f)
-		{
-			continue;
-		}
-		
-		if (aabbNdcPos[i].y < -1.0f || aabbNdcPos[i].y > 1.0f)
-		{
-			continue;
-		}
-		
-		if (aabbNdcPos[i].z < 0.0f || aabbNdcPos[i].z > 1.0f)
-		{
-			continue;
-		}
+		float4 p = aabbClipPos[i];
 
-		isIntersecting = true;
+		// クリップスペースまでの返還で誤差が入っているので境界付近で誤判定しないように少し余裕を持たせる
+		float eps = 1e-6f * max(1, abs(p.w));
+
+		outsideLeft = outsideLeft && (p.x < -p.w - eps);
+		outsideRight = outsideRight && (p.x > p.w + eps);
+		outsideBottom = outsideBottom && (p.y < -p.w - eps);
+		outsideTop = outsideTop && (p.y > p.w + eps);
+		outsideNear = outsideNear && (p.z < 0.0f - eps);
+		outsideFar = outsideFar && (p.z > p.w + eps);
 	}
 
-	return isIntersecting;
+	return !(outsideLeft || outsideRight || outsideBottom || outsideTop || outsideNear || outsideFar);
 }
 
 [RootSignature(ROOT_SIGNATURE)]
@@ -175,7 +176,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
 	StructuredBuffer<AABB> meshletsAABBInfo = ResourceDescriptorHeap[GetSbMeshletAABBInfoDescHeapIndex(meshMaterial.MeshIdx)];
 	AABB aabb = meshletsAABBInfo[meshMaterial.LocalMeshletIdx];
 
-	float3 vertices[8] =
+	float3 aabbPos[8] =
 	{
 		aabb.Center + float3(-aabb.HalfExtent.x, -aabb.HalfExtent.y, -aabb.HalfExtent.z),
 		aabb.Center + float3(-aabb.HalfExtent.x, -aabb.HalfExtent.y,  aabb.HalfExtent.z),
@@ -189,17 +190,17 @@ void main(uint3 dtid : SV_DispatchThreadID)
 
 	ConstantBuffer<Mesh> CbMesh = ResourceDescriptorHeap[GetCbMeshDescHeapIndex(meshMaterial.MeshIdx)];
 
-	// モデル座標からNDC座標への変換
+	// モデル座標からクリップ座標への変換
+	float4 aabbClipPos[8];
 	for (uint i = 0; i < 8; i++)
 	{
-		float4 clipPos = mul(CbCamera.ViewProj, mul(CbMesh.World, float4(vertices[i], 1.0f)));
-		vertices[i] = clipPos.xyz / clipPos.w;
+		aabbClipPos[i] = mul(CbCamera.ViewProj, mul(CbMesh.World, float4(aabbPos[i], 1.0f)));
 	}
 
 	bool visible = true;
 	if (CbCulling.bEnableFrustumCulling == 1)
 	{
-		 visible = visible && frustumCull(vertices);
+		 visible = visible && frustumCull(aabbClipPos);
 	}
 
 	if (visible)
