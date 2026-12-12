@@ -2100,6 +2100,58 @@ bool MeshManager::Update
 			return false;
 		}
 
+		if (!m_ClusterBlasDestAddressesBB.InitAsByteAddressBuffer(
+			pDevice,
+			sizeof(D3D12_GPU_VIRTUAL_ADDRESS) * 1,
+			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
+			nullptr,
+			nullptr,
+			L"ClusterBlasAddressesBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		DirectX::TransitionResource(pCmdList, m_ClusterBlasDestAddressesBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+		if (!m_ClusterBlasResultSizeBB.InitAsByteAddressBuffer(
+			pDevice,
+			sizeof(uint32_t) * 1,
+			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
+			nullptr,
+			nullptr,
+			L"ClusterBlasResultSizeBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		D3D12_RTAS_BATCHED_OPERATION_DATA blasBatchOpData = {};
+		blasBatchOpData.AddressResolutionFlags = D3D12_RTAS_OPERATION_ADDRESS_RESOLUTION_FLAG_NONE;
+		blasBatchOpData.BatchResultData = 0;
+		blasBatchOpData.BatchScratchData = m_ClusterBlasScratchBB.GetResource()->GetGPUVirtualAddress();
+		blasBatchOpData.ResultAddressArray.StartAddress = m_ClusterBlasDestAddressesBB.GetResource()->GetGPUVirtualAddress();
+		blasBatchOpData.ResultAddressArray.StrideInBytes = sizeof(D3D12_GPU_VIRTUAL_ADDRESS); 
+		blasBatchOpData.ResultSizeArray.StartAddress = 0;
+		blasBatchOpData.ResultSizeArray.StrideInBytes = 0;
+		blasBatchOpData.IndirectArgumentArray.StartAddress = m_ClusterBlasArgsBB.GetResource()->GetGPUVirtualAddress();
+		blasBatchOpData.IndirectArgumentArray.StrideInBytes = sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS);
+		blasBatchOpData.IndirectArgumentArraySize = 0;
+
+		D3D12_RTAS_OPERATION_DESC blasOpDesc = {};
+		blasOpDesc.Inputs = buildBlasOpInputs;
+		blasOpDesc.pBatchedOperationData = &blasBatchOpData;
+
+		//TODO: 何もログを出さず長時間ストールする。
+		//pRTCmdList->ExecuteIndirectRTASOperations(1, &blasOpDesc, D3D12_EXECUTE_INDIRECT_RTAS_OPERATIONS_FLAG_NONE);
+
+		m_ClusterBlasResultBB.BarrierUAV(pCmdList);
+		m_ClusterBlasDestAddressesBB.BarrierUAV(pCmdList);
+
 #if 0 //NVAPIとの実装比較用
 
 		// BLASは全MeshletのCLASをまとめて一個しか作らない。Meshごとではない。
