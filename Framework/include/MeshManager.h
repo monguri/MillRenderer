@@ -64,7 +64,7 @@ public:
 	
 	const Resource& GetDxrClasMeshDatasSB() const;
 	const Resource& GetDxrClasInputDatasSB() const;
-	const Resource& GetBuildDxrClasArgsSB() const;
+	const Resource& GetBuildDxrClasArgsBB() const;
 
 	void CreateBuildCLASOperationInputs(D3D12_RTAS_CLUSTER_TRIANGLES_INPUTS_DESC& outClasTriInputs, D3D12_RTAS_OPERATION_INPUTS& outClasInputs);
 
@@ -165,7 +165,7 @@ private:
 	// DXR CLAS—p
 	Resource m_DxrClasMeshDatasSB;
 	Resource m_DxrClasInputDatasSB;
-	Resource m_BuildDxrClasArgsSB;
+	Resource m_BuildDxrClasArgsBB;
 
 
 	MeshManager(const MeshManager&) = delete;

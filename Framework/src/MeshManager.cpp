@@ -442,7 +442,7 @@ void MeshManager::Term()
 	m_NvShaderExtnSB.Term();
 	m_DxrClasMeshDatasSB.Term();
 	m_DxrClasInputDatasSB.Term();
-	m_BuildDxrClasArgsSB.Term();
+	m_BuildDxrClasArgsBB.Term();
 }
 
 bool MeshManager::RegisterModel(const std::wstring& filePath, const Matrix& worldMat, bool useMetis)
@@ -1910,7 +1910,7 @@ bool MeshManager::Update
 
 		DirectX::TransitionResource(pCmdList, m_DxrClasInputDatasSB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-		if (!m_BuildDxrClasArgsSB.InitAsStructuredBuffer<D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS>(
+		if (!m_BuildDxrClasArgsBB.InitAsStructuredBuffer<D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS>(
 			pDevice,
 			m_MeshletCount,
 			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
@@ -1923,7 +1923,7 @@ bool MeshManager::Update
 			return false;
 		}
 
-		DirectX::TransitionResource(pCmdList, m_BuildDxrClasArgsSB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		DirectX::TransitionResource(pCmdList, m_BuildDxrClasArgsBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
 		// NVAPI_D3D12_RAYTRACING_MULTI_INDIRECT_CLUSTER_OPERATION_INPUT_TRIANGLES_DESC‚É‚ ‚½‚é
 		D3D12_RTAS_CLUSTER_TRIANGLES_INPUTS_DESC clasTrianglesInputsDesc = {};
@@ -2002,7 +2002,7 @@ bool MeshManager::Update
 		batchOpData.ResultAddressArray.StrideInBytes = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
 		batchOpData.ResultSizeArray.StartAddress = m_ClasResultSizeBB.GetResource()->GetGPUVirtualAddress();
 		batchOpData.ResultSizeArray.StrideInBytes = sizeof(UINT64);
-		batchOpData.IndirectArgumentArray.StartAddress = m_BuildDxrClasArgsSB.GetResource()->GetGPUVirtualAddress();
+		batchOpData.IndirectArgumentArray.StartAddress = m_BuildDxrClasArgsBB.GetResource()->GetGPUVirtualAddress();
 		batchOpData.IndirectArgumentArray.StrideInBytes = sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS);
 		batchOpData.IndirectArgumentArraySize = 0;
 
@@ -2714,9 +2714,9 @@ const Resource& MeshManager::GetDxrClasInputDatasSB() const
 	return m_DxrClasInputDatasSB;
 }
 
-const Resource& MeshManager::GetBuildDxrClasArgsSB() const
+const Resource& MeshManager::GetBuildDxrClasArgsBB() const
 {
-	return m_BuildDxrClasArgsSB;
+	return m_BuildDxrClasArgsBB;
 }
 
 void MeshManager::CreateBuildCLASOperationInputs(D3D12_RTAS_CLUSTER_TRIANGLES_INPUTS_DESC& outClasTriInputs, D3D12_RTAS_OPERATION_INPUTS& outClasInputs)

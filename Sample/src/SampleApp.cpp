@@ -7357,7 +7357,7 @@ void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
 
 	::PIXScopedEvent(pCmdList, 0, L"BuildCLASArgs");
 
-	DirectX::TransitionResource(pCmdList, m_MeshManager.GetBuildDxrClasArgsSB().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	DirectX::TransitionResource(pCmdList, m_MeshManager.GetBuildDxrClasArgsBB().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 	pCmdList->SetComputeRootSignature(m_BuildCLASArgsRootSig.GetPtr());
 	pCmdList->SetPipelineState(m_pBuildCLASArgsPSO.Get());
@@ -7366,7 +7366,7 @@ void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
 	pCmdList->SetComputeRootDescriptorTable(1, m_MeshManager.GetDxrClasMeshDatasSB().GetHandleSRV()->HandleGPU);
 	pCmdList->SetComputeRootDescriptorTable(2, m_MeshManager.GetDxrClasInputDatasSB().GetHandleSRV()->HandleGPU);
 	pCmdList->SetComputeRootDescriptorTable(3, m_MeshManager.GetMeshletMeshMaterialTableSB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetBuildDxrClasArgsSB().GetHandleUAV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetBuildDxrClasArgsBB().GetHandleUAV()->HandleGPU);
 
 	// シェーダ側と合わせている
 	constexpr size_t GROUP_SIZE_X = 64;
@@ -7374,9 +7374,9 @@ void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
 	UINT NumGroupX = static_cast<UINT>((m_MeshManager.GetMeshletCount() + GROUP_SIZE_X - 1) / GROUP_SIZE_X);
 	pCmdList->Dispatch(NumGroupX, 1, 1);
 
-	m_MeshManager.GetBuildDxrClasArgsSB().BarrierUAV(pCmdList);
+	m_MeshManager.GetBuildDxrClasArgsBB().BarrierUAV(pCmdList);
 
-	DirectX::TransitionResource(pCmdList, m_MeshManager.GetBuildDxrClasArgsSB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	DirectX::TransitionResource(pCmdList, m_MeshManager.GetBuildDxrClasArgsBB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 }
 
 void SampleApp::BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandListRaytracing2* pRTCmdList)
@@ -7398,7 +7398,7 @@ void SampleApp::BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandList
 	batchOpData.ResultAddressArray.StrideInBytes = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
 	batchOpData.ResultSizeArray.StartAddress = m_MeshManager.GetCLASResultSizeBB().GetResource()->GetGPUVirtualAddress();
 	batchOpData.ResultSizeArray.StrideInBytes = sizeof(UINT64);
-	batchOpData.IndirectArgumentArray.StartAddress = m_MeshManager.GetBuildDxrClasArgsSB().GetResource()->GetGPUVirtualAddress();
+	batchOpData.IndirectArgumentArray.StartAddress = m_MeshManager.GetBuildDxrClasArgsBB().GetResource()->GetGPUVirtualAddress();
 	batchOpData.IndirectArgumentArray.StrideInBytes = sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS);
 	batchOpData.IndirectArgumentArraySize = 0;
 
@@ -7411,7 +7411,7 @@ void SampleApp::BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandList
 	m_MeshManager.GetCLASScratchBB().BarrierUAV(pCmdList);
 	m_MeshManager.GetCLASResultBB().BarrierUAV(pCmdList);
 	m_MeshManager.GetCLASDestAddressBB().BarrierUAV(pCmdList);
-	m_MeshManager.GetBuildDxrClasArgsSB().BarrierUAV(pCmdList);
+	m_MeshManager.GetBuildDxrClasArgsBB().BarrierUAV(pCmdList);
 }
 
 void SampleApp::BuildBLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandListRaytracing2* pRTCmdList)
