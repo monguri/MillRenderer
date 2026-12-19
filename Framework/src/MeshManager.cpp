@@ -5,6 +5,7 @@
 #include "FileUtil.h"
 
 #include <DirectXHelpers.h>
+#include <cstddef>
 
 using namespace DirectX::SimpleMath;
 
@@ -1910,16 +1911,22 @@ bool MeshManager::Update
 
 		DirectX::TransitionResource(pCmdList, m_DxrClasInputDatasSB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-		if (!m_BuildDxrClasArgsBB.InitAsStructuredBuffer<D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS>(
+		// ByteAddressBufferなのでシェーダ側でサイズを指定して扱うのでstatic_assertしておく
+		static_assert(sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS) == 80);
+		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS, VertexBuffer) == 32);
+		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS, IndexBuffer) == 40);
+
+		if (!m_BuildDxrClasArgsBB.InitAsByteAddressBuffer(
 			pDevice,
-			m_MeshletCount,
+			m_MeshletCount * sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS),
 			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
 			pPoolGpuVisible,
-			pPoolGpuVisible,
-			L"BuildDxrClasArgsSB"
+			nullptr,
+			L"BuildDxrClasArgsBB"
 		))
 		{
-			ELOG("Error : Resource::InitAsStructuredBuffer() Failed.");
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
 			return false;
 		}
 

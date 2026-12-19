@@ -3058,35 +3058,24 @@ bool SampleApp::OnInit(HWND hWnd)
 	// DXR CLASビルド用の設定ビルドパス用ルートシグニチャとパイプラインステートの生成
 	if (m_useDxrCLAS)
 	{
-		// uint16_tを使っているのでFXCだとコンパイルできない。DXCが必要。
 		std::wstring csPath;
-		if (!SearchFilePath(L"BuildCLASArgsCS.hlsl", csPath))
+		if (!SearchFilePath(L"BuildCLASArgsCS.cso", csPath))
 		{
-			ELOG("Error : Compute Shader Not Found");
+			ELOG("Error : Mesh Shader Not Found");
 			return false;
 		}
 
-		std::vector<const wchar_t*> compileArgs =
-		{
-			L"-T cs_6_8",
-			L"-enable-16bit-types", // uint16_tのため
-			L"-I", L"../res",
-#if defined(DEBUG) || defined(_DEBUG)
-			L"-Zi",
-			L"-Qembed_debug",
-			L"-Od"
-#endif
-		};
+		ComPtr<ID3DBlob> pCSBlob;
 
-		ComPtr<IDxcBlob> pCSBlob;
-		if (!m_ShaderCompiler.Compile(csPath.c_str(), compileArgs, pCSBlob))
+		HRESULT hr = D3DReadFileToBlob(csPath.c_str(), pCSBlob.GetAddressOf());
+		if (FAILED(hr))
 		{
-			ELOG("Error : ShaderCompiler::Compile() Failed. path = %ls", csPath.c_str());
+			ELOG("Error : D3DReadFileToBlob Failed. path = %ls", csPath.c_str());
 			return false;
 		}
 
 		ComPtr<ID3DBlob> pRSBlob;
-		HRESULT hr = D3DGetBlobPart(pCSBlob->GetBufferPointer(), pCSBlob->GetBufferSize(), D3D_BLOB_ROOT_SIGNATURE, 0, &pRSBlob);
+		hr = D3DGetBlobPart(pCSBlob->GetBufferPointer(), pCSBlob->GetBufferSize(), D3D_BLOB_ROOT_SIGNATURE, 0, &pRSBlob);
 		if (FAILED(hr))
 		{
 			ELOG("Error : D3DGetBlobPart Failed. path = %ls", csPath.c_str());
@@ -7366,13 +7355,15 @@ void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
 	pCmdList->SetComputeRootDescriptorTable(1, m_MeshManager.GetDxrClasMeshDatasSB().GetHandleSRV()->HandleGPU);
 	pCmdList->SetComputeRootDescriptorTable(2, m_MeshManager.GetDxrClasInputDatasSB().GetHandleSRV()->HandleGPU);
 	pCmdList->SetComputeRootDescriptorTable(3, m_MeshManager.GetMeshletMeshMaterialTableSB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetBuildDxrClasArgsBB().GetHandleUAV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetDrawMeshletIndirectArgBB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(5, m_MeshManager.GetDrawMeshletIndicesBB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(6, m_MeshManager.GetBuildDxrClasArgsBB().GetHandleUAV()->HandleGPU);
 
 	// シェーダ側と合わせている
-	constexpr size_t GROUP_SIZE_X = 64;
+	constexpr size_t GROUP_SIZE = 64;
 	// グループ数は切り上げ
-	UINT NumGroupX = static_cast<UINT>((m_MeshManager.GetMeshletCount() + GROUP_SIZE_X - 1) / GROUP_SIZE_X);
-	pCmdList->Dispatch(NumGroupX, 1, 1);
+	UINT groupCount = static_cast<UINT>((m_MeshManager.GetMeshletCount() + GROUP_SIZE - 1) / GROUP_SIZE);
+	pCmdList->Dispatch(groupCount, 1, 1);
 
 	m_MeshManager.GetBuildDxrClasArgsBB().BarrierUAV(pCmdList);
 

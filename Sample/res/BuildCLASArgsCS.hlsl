@@ -13,6 +13,8 @@
 ", DescriptorTable(SRV(t0), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t1), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t2), visibility = SHADER_VISIBILITY_ALL)"\
+", DescriptorTable(SRV(t3), visibility = SHADER_VISIBILITY_ALL)"\
+", DescriptorTable(SRV(t4), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(UAV(u0), visibility = SHADER_VISIBILITY_ALL)"\
 
 struct RootConstants
@@ -50,68 +52,86 @@ struct MeshletMeshMaterial
 	uint LocalMeshletIdx;
 	uint bMasked;
 };
-StructuredBuffer<MeshletMeshMaterial> SbMeshletMeshMaterialTable : register(t2);
+StructuredBuffer<MeshletMeshMaterial> MeshletMeshMaterialTableSB : register(t2);
 
-// D3D12 SDKの同名構造体と同じレイアウト
-//TODO: ByteAddressBufferにしないとうまくいかない？
-struct D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS
+ByteAddressBuffer DrawMeshletIndirectArgBB : register(t3);
+ByteAddressBuffer DrawMeshletIndicesBB : register(t4);
+
+
+RWByteAddressBuffer RWBuildCLASArgsBB : register(u0);
+
+uint packTwoU16toU32(uint low, uint high)
 {
-    uint ClusterID;
-    uint ClusterFlags;
-    uint16_t TriangleCount;
-    uint16_t UniqueVertexIndexCount;
-    uint BaseGeometryIndexAndFlags;
-    uint OpacityMicromapBaseLocation;
-    uint16_t VertexBufferStride;
-    uint16_t IndexBufferStride;
-    uint16_t OpacityMicromapIndexBufferStride;
-    uint16_t GeometryIndexAndFlagsArrayStride;
-    uint16_t PositionTruncateBitCount;
-    uint16_t ReservedPadding;
-    uint64_t VertexBuffer;
-    uint64_t IndexBuffer;
-    uint64_t GeometryIndexAndFlagsArray;
-    uint64_t GeometryIndexAndFlagsIndexBuffer;
-    uint64_t OpacityMicromapArray;
-    uint64_t OpacityMicromapIndexBuffer;
-};
+	return (low & 0xFFFF) | ((high & 0xFFFF) << 16);
+}
 
-RWStructuredBuffer<D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS> RWBuildCLASArgsSB : register(u0);
+uint2 splitAddress(uint64_t address)
+{
+	return uint2(address & 0xFFFFFFFFull, address >> 32);
+}
 
 [RootSignature(ROOT_SIGNATURE)]
 [numthreads(64, 1, 1)]
 void main(uint3 dtid : SV_DispatchThreadID)
 {
-    uint meshletIdx = dtid.x;
-	if (meshletIdx >= CbRootConst.MeshletCount)
+    uint drawMeshletIdx = dtid.x;
+	uint drawMeshletCount = DrawMeshletIndirectArgBB.Load(0);
+
+	//TODO: CbRootConst.不要では
+	if (drawMeshletIdx >= CbRootConst.MeshletCount || drawMeshletIdx >= drawMeshletCount)
 	{
 		return;
 	}
 
-	MeshletMeshMaterial meshMaterial = SbMeshletMeshMaterialTable[meshletIdx];
+	uint meshletIdx = DrawMeshletIndicesBB.Load(drawMeshletIdx * 4);
+	MeshletMeshMaterial meshMaterial = MeshletMeshMaterialTableSB[meshletIdx];
 	uint meshIdx = meshMaterial.MeshIdx;
 	uint matIdx = meshMaterial.MaterialIdx;
 	uint localMeshletIdx = meshMaterial.LocalMeshletIdx;
 
     ClasMeshData clasMeshData = ClasMeshDataSB[meshIdx];
+	ClasInputData clasInputData = ClasInputDataSB[meshletIdx];
 
-	RWBuildCLASArgsSB[meshletIdx].ClusterID = ClasInputDataSB[meshletIdx].clusterID;
-    RWBuildCLASArgsSB[meshletIdx].ClusterFlags = 0;
-    RWBuildCLASArgsSB[meshletIdx].TriangleCount = (uint16_t)ClasInputDataSB[meshletIdx].triangleCount;
-    RWBuildCLASArgsSB[meshletIdx].UniqueVertexIndexCount = (uint16_t)ClasInputDataSB[meshletIdx].vertexCount;
-    RWBuildCLASArgsSB[meshletIdx].BaseGeometryIndexAndFlags =
-        (ClasInputDataSB[meshletIdx].meshIdx & 0x00FFFFFF)
-        | 0x80000000; // D3D12_RTAS_CLUSTERED_GEOMETRY_FLAG_OPAQUE
-    RWBuildCLASArgsSB[meshletIdx].OpacityMicromapBaseLocation = 0;
-    RWBuildCLASArgsSB[meshletIdx].VertexBufferStride = (uint16_t)clasMeshData.vertexBufferStride;
-    RWBuildCLASArgsSB[meshletIdx].IndexBufferStride = (uint16_t)clasMeshData.indexBufferStride;
-    RWBuildCLASArgsSB[meshletIdx].OpacityMicromapIndexBufferStride = 0;
-    RWBuildCLASArgsSB[meshletIdx].GeometryIndexAndFlagsArrayStride = 0;
-    RWBuildCLASArgsSB[meshletIdx].PositionTruncateBitCount = (uint16_t)clasMeshData.positionTruncateBits;
-    RWBuildCLASArgsSB[meshletIdx].VertexBuffer = clasMeshData.vertexBufferAddress + ClasInputDataSB[meshletIdx].vertexBufferOffset;
-    RWBuildCLASArgsSB[meshletIdx].IndexBuffer = clasMeshData.indexBufferAddress + ClasInputDataSB[meshletIdx].indexBufferOffset;
-    RWBuildCLASArgsSB[meshletIdx].GeometryIndexAndFlagsArray = 0;
-    RWBuildCLASArgsSB[meshletIdx].GeometryIndexAndFlagsIndexBuffer = 0;
-    RWBuildCLASArgsSB[meshletIdx].OpacityMicromapArray = 0;
-    RWBuildCLASArgsSB[meshletIdx].OpacityMicromapIndexBuffer = 0;
+	/*
+	struct D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS
+	{
+		0: uint ClusterID;
+		4: uint ClusterFlags;
+		8: uint16_t TriangleCount; uint16_t UniqueVertexIndexCount;
+		12: uint BaseGeometryIndexAndFlags;
+		16: uint OpacityMicromapBaseLocation;
+		20: uint16_t VertexBufferStride; uint16_t IndexBufferStride;
+		24: uint16_t OpacityMicromapIndexBufferStride; uint16_t GeometryIndexAndFlagsArrayStride;
+		28: uint16_t PositionTruncateBitCount; uint16_t ReservedPadding;
+		32: uint64_t VertexBuffer;
+		40: uint64_t IndexBuffer;
+		48: uint64_t GeometryIndexAndFlagsArray;
+		56: uint64_t GeometryIndexAndFlagsIndexBuffer;
+		64: uint64_t OpacityMicromapArray;
+		72: uint64_t OpacityMicromapIndexBuffer;
+	};
+
+	static_assert(sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS) == 80);
+	*/
+
+	uint base = drawMeshletIdx * 80;
+
+	RWBuildCLASArgsBB.Store(base + 0, clasInputData.clusterID);
+	RWBuildCLASArgsBB.Store(base + 4, 0);
+	RWBuildCLASArgsBB.Store(base + 8, packTwoU16toU32(clasInputData.triangleCount, clasInputData.vertexCount));
+
+	// GeometryIndexは0に統一
+	//TODO: maskedはany-hit有効に本来はすべきで0に分岐すべき
+	uint baseGeometryIndexAndFlags = (0 << 16) | 0x80000000u;
+    RWBuildCLASArgsBB.Store(base + 12, baseGeometryIndexAndFlags);
+    RWBuildCLASArgsBB.Store(base + 16, 0);
+    RWBuildCLASArgsBB.Store(base + 20, packTwoU16toU32(clasMeshData.vertexBufferStride, clasMeshData.indexBufferStride));
+    RWBuildCLASArgsBB.Store(base + 24, 0);
+    RWBuildCLASArgsBB.Store(base + 28, packTwoU16toU32(clasMeshData.positionTruncateBits, 0)	);
+    RWBuildCLASArgsBB.Store2(base + 32, splitAddress(clasMeshData.vertexBufferAddress + ClasInputDataSB[meshletIdx].vertexBufferOffset).x);
+    RWBuildCLASArgsBB.Store2(base + 40, splitAddress(clasMeshData.indexBufferAddress + ClasInputDataSB[meshletIdx].indexBufferOffset).x);
+    RWBuildCLASArgsBB.Store2(base + 48, uint2(0, 0));
+    RWBuildCLASArgsBB.Store2(base + 56, uint2(0, 0));
+    RWBuildCLASArgsBB.Store2(base + 64, uint2(0, 0));
+    RWBuildCLASArgsBB.Store2(base + 72, uint2(0, 0));
 }
