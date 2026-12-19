@@ -7351,13 +7351,12 @@ void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
 	pCmdList->SetComputeRootSignature(m_BuildCLASArgsRootSig.GetPtr());
 	pCmdList->SetPipelineState(m_pBuildCLASArgsPSO.Get());
 
-	pCmdList->SetComputeRoot32BitConstant(0, static_cast<UINT>(m_MeshManager.GetMeshletCount()), 0);
-	pCmdList->SetComputeRootDescriptorTable(1, m_MeshManager.GetDxrClasMeshDatasSB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(2, m_MeshManager.GetDxrClasInputDatasSB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(3, m_MeshManager.GetMeshletMeshMaterialTableSB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetDrawMeshletIndirectArgBB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(5, m_MeshManager.GetDrawMeshletIndicesBB().GetHandleSRV()->HandleGPU);
-	pCmdList->SetComputeRootDescriptorTable(6, m_MeshManager.GetBuildDxrClasArgsBB().GetHandleUAV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(0, m_MeshManager.GetDxrClasMeshDatasSB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(1, m_MeshManager.GetDxrClasInputDatasSB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(2, m_MeshManager.GetMeshletMeshMaterialTableSB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(3, m_MeshManager.GetDrawMeshletIndirectArgBB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetDrawMeshletIndicesBB().GetHandleSRV()->HandleGPU);
+	pCmdList->SetComputeRootDescriptorTable(5, m_MeshManager.GetBuildDxrClasArgsBB().GetHandleUAV()->HandleGPU);
 
 	// シェーダ側と合わせている
 	constexpr size_t GROUP_SIZE = 64;

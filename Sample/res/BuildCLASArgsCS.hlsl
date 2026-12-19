@@ -9,19 +9,12 @@
 " | DENY_AMPLIFICATION_SHADER_ROOT_ACCESS"\
 " | DENY_MESH_SHADER_ROOT_ACCESS"\
 ")"\
-", RootConstants(num32BitConstants=1, b0, visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t0), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t1), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t2), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t3), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(SRV(t4), visibility = SHADER_VISIBILITY_ALL)"\
 ", DescriptorTable(UAV(u0), visibility = SHADER_VISIBILITY_ALL)"\
-
-struct RootConstants
-{
-	uint MeshletCount;
-};
-ConstantBuffer<RootConstants> CbRootConst : register(b0);
 
 struct ClasMeshData
 {
@@ -75,9 +68,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
 {
     uint drawMeshletIdx = dtid.x;
 	uint drawMeshletCount = DrawMeshletIndirectArgBB.Load(0);
-
-	//TODO: CbRootConst.•s—v‚Å‚Í
-	if (drawMeshletIdx >= CbRootConst.MeshletCount || drawMeshletIdx >= drawMeshletCount)
+	if (drawMeshletIdx >= drawMeshletCount)
 	{
 		return;
 	}
