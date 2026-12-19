@@ -557,7 +557,6 @@ bool MeshManager::Update
 
 	struct DxrClasInputData
 	{
-		uint32_t clusterID;
 		uint32_t triangleCount;
 		uint32_t vertexCount;
 		uint32_t vertexBufferOffset;
@@ -951,7 +950,6 @@ bool MeshManager::Update
 
 				// NVAPI_D3D12_RAYTRACING_ACCELERATION_STRUCTURE_MULTI_INDIRECT_TRIANGLE_CLUSTER_ARGSとデータ的には同じ
 				DxrClasInputData data = {};
-				data.clusterID = static_cast<uint32_t>(m_MeshletCount + localMeshletIdx);
 				data.triangleCount = meshlet.triangle_count;
 				data.vertexCount = meshlet.vertex_count;
 				data.vertexBufferOffset = meshlet.vertex_offset * sizeof(Vector3);

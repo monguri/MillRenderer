@@ -36,7 +36,6 @@ StructuredBuffer<ClasMeshData> ClasMeshDataSB : register(t0);
 
 struct ClasInputData
 {
-	uint clusterID;
 	uint triangleCount;
 	uint vertexCount;
 	uint vertexBufferOffset;
@@ -116,7 +115,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
 
 	uint base = drawMeshletIdx * 80;
 
-	RWBuildCLASArgsBB.Store(base + 0, clasInputData.clusterID);
+	RWBuildCLASArgsBB.Store(base + 0, meshletIdx);
 	RWBuildCLASArgsBB.Store(base + 4, 0);
 	RWBuildCLASArgsBB.Store(base + 8, packTwoU16toU32(clasInputData.triangleCount, clasInputData.vertexCount));
 
