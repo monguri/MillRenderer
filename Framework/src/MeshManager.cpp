@@ -1999,28 +1999,6 @@ bool MeshManager::Update
 
 		DirectX::TransitionResource(pCmdList, m_ClasResultSizeBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
-		D3D12_RTAS_BATCHED_OPERATION_DATA batchOpData = {};
-		batchOpData.AddressResolutionFlags = D3D12_RTAS_OPERATION_ADDRESS_RESOLUTION_FLAG_NONE;
-		batchOpData.BatchResultData = m_ClasResultBB.GetResource()->GetGPUVirtualAddress();
-		batchOpData.BatchScratchData = m_ClasScratchBB.GetResource()->GetGPUVirtualAddress();
-		batchOpData.ResultAddressArray.StartAddress = m_ClasDestAddressBB.GetResource()->GetGPUVirtualAddress();
-		batchOpData.ResultAddressArray.StrideInBytes = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
-		batchOpData.ResultSizeArray.StartAddress = m_ClasResultSizeBB.GetResource()->GetGPUVirtualAddress();
-		batchOpData.ResultSizeArray.StrideInBytes = sizeof(UINT64);
-		batchOpData.IndirectArgumentArray.StartAddress = m_BuildDxrClasArgsBB.GetResource()->GetGPUVirtualAddress();
-		batchOpData.IndirectArgumentArray.StrideInBytes = sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS);
-		batchOpData.IndirectArgumentArraySize = 0;
-
-		D3D12_RTAS_OPERATION_DESC opDesc = {};
-		opDesc.Inputs = clasBuildOpInputs;
-		opDesc.pBatchedOperationData = &batchOpData;
-
-		pRTCmdList->ExecuteIndirectRTASOperations(1, &opDesc, D3D12_EXECUTE_INDIRECT_RTAS_OPERATIONS_FLAG_NONE);
-
-		m_ClasResultBB.BarrierUAV(pCmdList);
-		m_ClasScratchBB.BarrierUAV(pCmdList);
-		m_ClasDestAddressBB.BarrierUAV(pCmdList);
-		m_ClasResultSizeBB.BarrierUAV(pCmdList);
 
 		D3D12_RTAS_CLAS_INPUTS_DESC clasInputsDesc = {};
 		clasInputsDesc.Flags = D3D12_RTAS_OPERATION_FLAG_FAST_TRACE;
@@ -2742,6 +2720,7 @@ void MeshManager::CreateBuildCLASOperationInputs(D3D12_RTAS_CLUSTER_TRIANGLES_IN
 	outClasTriInputs = {};
 	outClasTriInputs.ClusterLimits = limits;
 	outClasTriInputs.Flags = D3D12_RTAS_OPERATION_FLAG_FAST_TRACE;
+	outClasTriInputs.Mode = D3D12_RTAS_OPERATION_MODE_IMPLICIT_DESTINATIONS;
 	outClasTriInputs.VertexFormat = D3D12_VERTEX_FORMAT_FLOAT32_3;
 	// VertexFormat以外のフォーマット指定はNVAPI_D3D12_RAYTRACING_MULTI_INDIRECT_CLUSTER_OPERATION_INPUTSにはなかった
 	outClasTriInputs.IndexFormat = D3D12_INDEX_FORMAT_UINT32;

@@ -7386,11 +7386,12 @@ void SampleApp::BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandList
 	batchOpData.BatchScratchData = m_MeshManager.GetCLASScratchBB().GetResource()->GetGPUVirtualAddress();
 	batchOpData.ResultAddressArray.StartAddress = m_MeshManager.GetCLASDestAddressBB().GetResource()->GetGPUVirtualAddress();
 	batchOpData.ResultAddressArray.StrideInBytes = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
-	batchOpData.ResultSizeArray.StartAddress = m_MeshManager.GetCLASResultSizeBB().GetResource()->GetGPUVirtualAddress();
-	batchOpData.ResultSizeArray.StrideInBytes = sizeof(UINT64);
+	// IMPLICITモードを使いサイズ書き戻しはしないので不要
+	batchOpData.ResultSizeArray.StartAddress = 0;
+	batchOpData.ResultSizeArray.StrideInBytes = 0;
 	batchOpData.IndirectArgumentArray.StartAddress = m_MeshManager.GetBuildDxrClasArgsBB().GetResource()->GetGPUVirtualAddress();
 	batchOpData.IndirectArgumentArray.StrideInBytes = sizeof(D3D12_RTAS_OPERATION_BUILD_CLAS_FROM_TRIANGLES_ARGS);
-	batchOpData.IndirectArgumentArraySize = 0;
+	batchOpData.IndirectArgumentArraySize = m_MeshManager.GetDrawMeshletIndirectArgBB().GetResource()->GetGPUVirtualAddress();
 
 	D3D12_RTAS_OPERATION_DESC opDesc = {};
 	opDesc.Inputs = clasBuildOpInputs;
