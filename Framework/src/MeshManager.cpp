@@ -1107,7 +1107,7 @@ bool MeshManager::Update
 		return false;
 	}
 
-	DirectX::TransitionResource(pCmdList, m_DrawMeshletIndirectArgBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	DirectX::TransitionResource(pCmdList, m_DrawMeshletIndirectArgBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
 	// Meshlet描画用のカリング済みMeshletIdxリストの生成
 	if (!m_DrawMeshletIndicesBB.InitAsByteAddressBuffer
@@ -1124,6 +1124,8 @@ bool MeshManager::Update
 		ELOG("Error : Resource::InitAsByteAddressBuffe() Failed.");
 		return false;
 	}
+
+	DirectX::TransitionResource(pCmdList, m_DrawMeshletIndicesBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
 	// OpaqueのMeshlet描画用のMeshletカウンターのDispatchIndirectArgの生成
 	if (!m_DrawOpaqueMeshletIndirectArgBB.InitAsByteAddressBuffer

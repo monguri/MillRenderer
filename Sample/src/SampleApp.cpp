@@ -7278,6 +7278,9 @@ void SampleApp::DoMeshletCulling(ID3D12GraphicsCommandList* pCmdList)
 		ptrCulling->bEnableBackFaceCulling = m_enableBackFaceCulling ? 1 : 0;
 	}
 
+	DirectX::TransitionResource(pCmdList, m_MeshManager.GetDrawMeshletIndirectArgBB().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	DirectX::TransitionResource(pCmdList, m_MeshManager.GetDrawMeshletIndicesBB().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
 	// DispatchIndirectArg、VisibleMeshletListクリア
 	{
 		uint32_t clearValue[4] = {0, 0, 0, 0};
@@ -7338,6 +7341,9 @@ void SampleApp::DoMeshletCulling(ID3D12GraphicsCommandList* pCmdList)
 	m_MeshManager.GetDrawMaskedMeshletIndicesBB().BarrierUAV(pCmdList);
 	m_MeshManager.GetDrawMovableMeshletIndirectArgBB().BarrierUAV(pCmdList);
 	m_MeshManager.GetDrawMovableMeshletIndicesBB().BarrierUAV(pCmdList);
+
+	DirectX::TransitionResource(pCmdList, m_MeshManager.GetDrawMeshletIndirectArgBB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+	DirectX::TransitionResource(pCmdList, m_MeshManager.GetDrawMeshletIndicesBB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 }
 
 void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
