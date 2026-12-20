@@ -226,7 +226,7 @@ private:
 	DirectX::SimpleMath::Matrix m_PrevViewProjNoJitterForVolumetricFog;
 
 	enum class DEBUG_VIEW_MODE m_debugViewMode;
-	bool m_enableFrustomCulling;
+	bool m_enableFrustumCulling;
 	bool m_enableOcclusionCulling;
 	bool m_enableBackFaceCulling;
 	bool m_freezeCulling;

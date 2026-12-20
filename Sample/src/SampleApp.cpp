@@ -1320,7 +1320,7 @@ bool SampleApp::OnInit(HWND hWnd)
 		}
 
 		CbCulling* ptr = m_CullingCB.GetPtr<CbCulling>();
-		ptr->bEnableFrustumCulling = m_enableFrustomCulling ? 1 : 0;
+		ptr->bEnableFrustumCulling = m_enableFrustumCulling ? 1 : 0;
 		ptr->bEnableOcclusionCulling = m_enableOcclusionCulling ? 1 : 0;
 		ptr->bEnableBackFaceCulling = m_enableBackFaceCulling ? 1 : 0;
 	}
@@ -7273,7 +7273,7 @@ void SampleApp::DoMeshletCulling(ID3D12GraphicsCommandList* pCmdList)
 	// 定数バッファの更新
 	{
 		CbCulling* ptrCulling = m_CullingCB.GetPtr<CbCulling>();
-		ptrCulling->bEnableFrustumCulling = m_enableFrustomCulling ? 1 : 0;
+		ptrCulling->bEnableFrustumCulling = m_enableFrustumCulling ? 1 : 0;
 		ptrCulling->bEnableOcclusionCulling = m_enableOcclusionCulling ? 1 : 0;
 		ptrCulling->bEnableBackFaceCulling = m_enableBackFaceCulling ? 1 : 0;
 	}
@@ -9366,7 +9366,7 @@ void SampleApp::DrawImGui(ID3D12GraphicsCommandList* pCmdList)
 
 	if (ImGui::CollapsingHeader("Culling", ImGuiTreeNodeFlags_DefaultOpen))
 	{
-		ImGui::Checkbox("Frustom Culling", &m_enableFrustomCulling);
+		ImGui::Checkbox("Frustum Culling", &m_enableFrustumCulling);
 		ImGui::Checkbox("Occlusion Culling", &m_enableOcclusionCulling);
 		ImGui::Checkbox("Back Face Culling", &m_enableBackFaceCulling);
 		ImGui::Checkbox("Freeze Culling", &m_freezeCulling);
