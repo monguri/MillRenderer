@@ -65,7 +65,6 @@ public:
 	const Resource& GetDxrClasMeshDatasSB() const;
 	const Resource& GetDxrClasInputDatasSB() const;
 	const Resource& GetBuildDxrClasArgsBB() const;
-	const Resource& GetDxrBlasArgsTemplateBB() const;
 	const Resource& GetDxrClasAddressesPerMeshBB() const;
 
 	void CreateBuildCLASOperationInputs(D3D12_RTAS_CLUSTER_TRIANGLES_INPUTS_DESC& outClasTriInputs, D3D12_RTAS_OPERATION_INPUTS& outClasInputs);
@@ -167,7 +166,6 @@ private:
 	Resource m_DxrClasMeshDatasSB;
 	Resource m_DxrClasInputDatasSB;
 	Resource m_BuildDxrClasArgsBB;
-	Resource m_DxrBlasArgsTemplateBB;
 	Resource m_DxrClasAddressesPerMeshBB;
 
 

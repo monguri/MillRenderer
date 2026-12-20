@@ -444,7 +444,6 @@ void MeshManager::Term()
 	m_DxrClasMeshDatasSB.Term();
 	m_DxrClasInputDatasSB.Term();
 	m_BuildDxrClasArgsBB.Term();
-	m_DxrBlasArgsTemplateBB.Term();
 	m_DxrClasAddressesPerMeshBB.Term();
 }
 
@@ -2028,7 +2027,7 @@ bool MeshManager::Update
 		for (size_t validMeshIdx = 0; validMeshIdx < localMeshletCounts.size(); validMeshIdx++)
 		{
 			D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS& blasArg = dxrBlasArgs[validMeshIdx];
-			blasArg.ClasAddressCount = 0;
+			blasArg.ClasAddressCount = 0; // カリングを生き残った個数なのでシェーダ側で書き換える
 			blasArg.ClasAddressStride = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
 			blasArg.ClasAddressArray = m_ClasAddressesBB.GetResource()->GetGPUVirtualAddress() + perMeshOffset;
 
@@ -2040,33 +2039,6 @@ bool MeshManager::Update
 		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS, ClasAddressStride) == 4);
 		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS, ClasAddressArray) == 8);
 
-		// dxrBlasArgsをシェーダ側で使うためのバッファ
-		if (!m_DxrBlasArgsTemplateBB.InitAsByteAddressBuffer(
-			pDevice,
-			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
-			D3D12_RESOURCE_FLAG_NONE,
-			nullptr,
-			nullptr,
-			nullptr,
-			L"DxrBlasArgsTemplateBB"
-		))
-		{
-			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
-			return false;
-		}
-
-		if (!m_DxrBlasArgsTemplateBB.UploadBufferData(
-			pDevice,
-			pCmdList,
-			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
-			dxrBlasArgs.data()
-		))
-		{
-			ELOG("Error : Resource::UploadBufferTypeData() Failed.");
-			return false;
-		}
-
-		// m_DxrBlasArgsTemplateBBをコピーしてClasAddressCountだけシェーダ側で書き換えるバッファ
 		if (!m_ClusterBlasArgsBB.InitAsByteAddressBuffer(
 			pDevice,
 			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
@@ -2078,6 +2050,17 @@ bool MeshManager::Update
 		))
 		{
 			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		if (!m_ClusterBlasArgsBB.UploadBufferData(
+			pDevice,
+			pCmdList,
+			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
+			dxrBlasArgs.data()
+		))
+		{
+			ELOG("Error : Resource::UploadBufferTypeData() Failed.");
 			return false;
 		}
 
@@ -2753,11 +2736,6 @@ const Resource& MeshManager::GetDxrClasInputDatasSB() const
 const Resource& MeshManager::GetBuildDxrClasArgsBB() const
 {
 	return m_BuildDxrClasArgsBB;
-}
-
-const Resource& MeshManager::GetDxrBlasArgsTemplateBB() const
-{
-	return m_DxrBlasArgsTemplateBB;
 }
 
 const Resource& MeshManager::GetDxrClasAddressesPerMeshBB() const
