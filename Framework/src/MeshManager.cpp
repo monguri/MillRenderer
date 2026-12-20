@@ -256,11 +256,11 @@ namespace
 		return true;
 	}
 
-	UINT64 GetBLASSize(ID3D12DeviceRaytracing2* pRTDevice, UINT CLASCount, std::unordered_map<UINT, UINT64>& CLASCountBLASSizeMap)
+	UINT64 GetBLASSize(ID3D12DeviceRaytracing2* pRTDevice, UINT CLASCount, std::unordered_map<UINT, UINT64>& clasCountBLASSizeMapCache)
 	{
 		// 起動時から(CLASCount, BLASSize)のマップをキャッシュしていきキャッシュにあればそれを返す
-		auto it = CLASCountBLASSizeMap.find(CLASCount);
-		if (it != CLASCountBLASSizeMap.end())
+		auto it = clasCountBLASSizeMapCache.find(CLASCount);
+		if (it != clasCountBLASSizeMapCache.end())
 		{
 			return it->second;
 		}
@@ -279,7 +279,7 @@ namespace
 		D3D12_RTAS_OPERATION_PREBUILD_INFO prebuildInfo = {};
 		pRTDevice->GetRTASOperationPrebuildInfo(&opInputs, &prebuildInfo);
 
-		CLASCountBLASSizeMap[CLASCount] = prebuildInfo.ResultDataMaxSizeInBytes;
+		clasCountBLASSizeMapCache[CLASCount] = prebuildInfo.ResultDataMaxSizeInBytes;
 		return prebuildInfo.ResultDataMaxSizeInBytes;
 	}
 }
@@ -567,8 +567,8 @@ bool MeshManager::Update
 	};
 	std::vector<DxrClasInputData> dxrClasInputDatas;
 
-	std::vector<D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS> dxrBlasArgs;
-	dxrBlasArgs.reserve(meshCount);
+	std::vector<size_t> localMeshletCounts;
+	localMeshletCounts.reserve(meshCount);
 
 	CbMeshesDescHeapIndices meshesDescHeapIndices = {};
 	CbMeshesDescHeapIndicesForPathTracing meshesDescHeapIndicesForPathTracing = {};
@@ -967,7 +967,7 @@ bool MeshManager::Update
 			blasArgs.ClasAddressStride = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
 			blasArgs.ClasAddressArray = 0; // CLASのGPUVAはm_ClasAddressesBBに格納するのでここでは0を指定する
 
-			dxrBlasArgs.emplace_back(blasArgs);
+			localMeshletCounts.emplace_back(localMeshletCount);
 		}
 
 		validMeshIdx++;
@@ -1975,7 +1975,7 @@ bool MeshManager::Update
 			pDevice,
 			sizeof(D3D12_GPU_VIRTUAL_ADDRESS) * m_MeshletCount,
 			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
-			nullptr,
+			pPoolGpuVisible,
 			nullptr,
 			nullptr,
 			L"ClasDestinationsAddressBB"
@@ -2004,6 +2004,86 @@ bool MeshManager::Update
 		DirectX::TransitionResource(pCmdList, m_ClasResultSizeBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
 
 
+		// MeshごとにCLASアドレスを並べた配列を作るためのバッファ。カリング関係なく最大数を確保しておく
+		if (!m_DxrClasAddressesPerMeshBB.InitAsByteAddressBuffer(
+			pDevice,
+			m_MeshletCount * sizeof(D3D12_GPU_VIRTUAL_ADDRESS),
+			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
+			pPoolGpuVisible,
+			nullptr,
+			L"DxrClasAddressesPerMeshBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		DirectX::TransitionResource(pCmdList, m_DxrClasAddressesPerMeshBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+
+		std::vector<D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS> dxrBlasArgs(localMeshletCounts.size());
+		// Meshごとのアドレス開始位置
+		size_t perMeshOffset = 0;
+		for (size_t validMeshIdx = 0; validMeshIdx < localMeshletCounts.size(); validMeshIdx++)
+		{
+			D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS& blasArg = dxrBlasArgs[validMeshIdx];
+			blasArg.ClasAddressCount = 0;
+			blasArg.ClasAddressStride = sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
+			blasArg.ClasAddressArray = m_ClasAddressesBB.GetResource()->GetGPUVirtualAddress() + perMeshOffset;
+
+			perMeshOffset += sizeof(D3D12_GPU_VIRTUAL_ADDRESS) * localMeshletCounts[validMeshIdx];
+		}
+
+		static_assert(sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS) == 16);
+		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS, ClasAddressCount) == 0);
+		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS, ClasAddressStride) == 4);
+		static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS, ClasAddressArray) == 8);
+
+		// dxrBlasArgsをシェーダ側で使うためのバッファ
+		if (!m_DxrBlasArgsTemplateBB.InitAsByteAddressBuffer(
+			pDevice,
+			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
+			D3D12_RESOURCE_FLAG_NONE,
+			nullptr,
+			nullptr,
+			nullptr,
+			L"DxrBlasArgsTemplateBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		if (!m_DxrBlasArgsTemplateBB.UploadBufferData(
+			pDevice,
+			pCmdList,
+			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
+			dxrBlasArgs.data()
+		))
+		{
+			ELOG("Error : Resource::UploadBufferTypeData() Failed.");
+			return false;
+		}
+
+		// m_DxrBlasArgsTemplateBBをコピーしてClasAddressCountだけシェーダ側で書き換えるバッファ
+		if (!m_ClusterBlasArgsBB.InitAsByteAddressBuffer(
+			pDevice,
+			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
+			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
+			nullptr,
+			nullptr,
+			nullptr,
+			L"ClusterBlasArgsBB"
+		))
+		{
+			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
+			return false;
+		}
+
+		DirectX::TransitionResource(pCmdList, m_ClusterBlasArgsBB.GetResource(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+
 		D3D12_RTAS_CLAS_INPUTS_DESC clasInputsDesc = {};
 		clasInputsDesc.Flags = D3D12_RTAS_OPERATION_FLAG_FAST_TRACE;
 		clasInputsDesc.MaxArgCount = static_cast<UINT>(m_MeshCount);
@@ -2022,9 +2102,10 @@ bool MeshManager::Update
 		std::vector<UINT64> blasAddressOffsets;
 		blasAddressOffsets.reserve(m_MeshCount);
 
+		std::unordered_map<UINT, UINT64> clasCountBLASSizeMapCache;
 		for (const DxrClasMeshData& clasMeshData : dxrClasMeshDatas)
 		{
-			UINT64 blasSize = GetBLASSize(pRTDevice, clasMeshData.clusterCount, m_CLASCountBLASSizeMap);
+			UINT64 blasSize = GetBLASSize(pRTDevice, clasMeshData.clusterCount, clasCountBLASSizeMapCache);
 			UINT64 alignedBlasSize = AlignTo(blasSize, D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BYTE_ALIGNMENT);
 			blasAddressOffsets.push_back(blasResultSize);
 			blasResultSize += alignedBlasSize;
@@ -2052,38 +2133,6 @@ bool MeshManager::Update
 		))
 		{
 			ELOG("Error : Resource::InitAsAccelerationStructure() Failed.");
-			return false;
-		}
-
-		size_t clasAddressOffset = 0;
-		for (D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS& blasArg : dxrBlasArgs)
-		{
-			blasArg.ClasAddressArray = m_ClasDestAddressBB.GetResource()->GetGPUVirtualAddress() + clasAddressOffset;
-			clasAddressOffset += sizeof(D3D12_GPU_VIRTUAL_ADDRESS) * blasArg.ClasAddressCount;
-		}
-
-		if (!m_ClusterBlasArgsBB.InitAsByteAddressBuffer(
-			pDevice,
-			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
-			D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,
-			nullptr,
-			nullptr,
-			nullptr,
-			L"ClusterBlasArgsBB"
-		))
-		{
-			ELOG("Error : Resource::InitAsByteAddressBuffer() Failed.");
-			return false;
-		}
-
-		if (!m_ClusterBlasArgsBB.UploadBufferData(
-			pDevice,
-			pCmdList,
-			dxrBlasArgs.size() * sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS),
-			dxrBlasArgs.data()
-		))
-		{
-			ELOG("Error : Resource::UploadBufferTypeData() Failed.");
 			return false;
 		}
 

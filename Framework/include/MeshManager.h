@@ -126,7 +126,6 @@ private:
 	size_t m_MeshCount = 0;
 	size_t m_MeshletCount = 0;
 	size_t m_MaxLocalMeshletCount = 0;
-	std::unordered_map<UINT, UINT64> m_CLASCountBLASSizeMap;
 
 	// —v‘f”‚Í“o˜^‚³‚ê‚½Material”
 	std::vector<Resource> m_MaterialCBs;
