@@ -444,6 +444,8 @@ void MeshManager::Term()
 	m_DxrClasMeshDatasSB.Term();
 	m_DxrClasInputDatasSB.Term();
 	m_BuildDxrClasArgsBB.Term();
+	m_DxrBlasArgsTemplateBB.Term();
+	m_DxrClasAddressesPerMeshBB.Term();
 }
 
 bool MeshManager::RegisterModel(const std::wstring& filePath, const Matrix& worldMat, bool useMetis)
@@ -2702,6 +2704,16 @@ const Resource& MeshManager::GetDxrClasInputDatasSB() const
 const Resource& MeshManager::GetBuildDxrClasArgsBB() const
 {
 	return m_BuildDxrClasArgsBB;
+}
+
+const Resource& MeshManager::GetDxrBlasArgsTemplateBB() const
+{
+	return m_DxrBlasArgsTemplateBB;
+}
+
+const Resource& MeshManager::GetDxrClasAddressesPerMeshBB() const
+{
+	return m_DxrClasAddressesPerMeshBB;
 }
 
 void MeshManager::CreateBuildCLASOperationInputs(D3D12_RTAS_CLUSTER_TRIANGLES_INPUTS_DESC& outClasTriInputs, D3D12_RTAS_OPERATION_INPUTS& outClasInputs)
