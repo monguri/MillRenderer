@@ -3059,56 +3059,162 @@ bool SampleApp::OnInit(HWND hWnd)
 		}
 	}
 
-	// DXR CLASビルド用の設定ビルドパス用ルートシグニチャとパイプラインステートの生成
 	if (m_useDxrCLAS)
 	{
-		std::wstring csPath;
-		if (!SearchFilePath(L"BuildCLASArgsCS.cso", csPath))
+		// DXR CLASビルド用の設定ビルドパス用ルートシグニチャとパイプラインステートの生成
 		{
-			ELOG("Error : Mesh Shader Not Found");
-			return false;
+			std::wstring csPath;
+			if (!SearchFilePath(L"BuildCLASArgsCS.cso", csPath))
+			{
+				ELOG("Error : Compute Shader Not Found");
+				return false;
+			}
+
+			ComPtr<ID3DBlob> pCSBlob;
+
+			HRESULT hr = D3DReadFileToBlob(csPath.c_str(), pCSBlob.GetAddressOf());
+			if (FAILED(hr))
+			{
+				ELOG("Error : D3DReadFileToBlob Failed. path = %ls", csPath.c_str());
+				return false;
+			}
+
+			ComPtr<ID3DBlob> pRSBlob;
+			hr = D3DGetBlobPart(pCSBlob->GetBufferPointer(), pCSBlob->GetBufferSize(), D3D_BLOB_ROOT_SIGNATURE, 0, &pRSBlob);
+			if (FAILED(hr))
+			{
+				ELOG("Error : D3DGetBlobPart Failed. path = %ls", csPath.c_str());
+				return false;
+			}
+
+			if (!m_BuildCLASArgsRootSig.Init(m_pDevice.Get(), pRSBlob))
+			{
+				ELOG("Error : RootSignature::Init() Failed.");
+				return false;
+			}
+
+			D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
+			desc.pRootSignature = m_BuildCLASArgsRootSig.GetPtr();
+			desc.CS.pShaderBytecode = pCSBlob->GetBufferPointer();
+			desc.CS.BytecodeLength = pCSBlob->GetBufferSize();
+			desc.NodeMask = 0;
+			desc.CachedPSO.pCachedBlob = nullptr;
+			desc.CachedPSO.CachedBlobSizeInBytes = 0;
+			desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+
+			hr = m_pDevice->CreateComputePipelineState(
+				&desc,
+				IID_PPV_ARGS(m_pBuildCLASArgsPSO.GetAddressOf())
+			);
+			if (FAILED(hr))
+			{
+				ELOG("Error : ID3D12Device::CreateComputePipelineState Failed. retcode = 0x%x", hr);
+				return false;
+			}
 		}
 
-		ComPtr<ID3DBlob> pCSBlob;
-
-		HRESULT hr = D3DReadFileToBlob(csPath.c_str(), pCSBlob.GetAddressOf());
-		if (FAILED(hr))
+		// DXR CLAS ClasAddressCountクリア用ルートシグニチャとパイプラインステートの生成
 		{
-			ELOG("Error : D3DReadFileToBlob Failed. path = %ls", csPath.c_str());
-			return false;
+			std::wstring csPath;
+			if (!SearchFilePath(L"ClearClasAddressCountCS.cso", csPath))
+			{
+				ELOG("Error : Compute Shader Not Found");
+				return false;
+			}
+
+			ComPtr<ID3DBlob> pCSBlob;
+
+			HRESULT hr = D3DReadFileToBlob(csPath.c_str(), pCSBlob.GetAddressOf());
+			if (FAILED(hr))
+			{
+				ELOG("Error : D3DReadFileToBlob Failed. path = %ls", csPath.c_str());
+				return false;
+			}
+
+			ComPtr<ID3DBlob> pRSBlob;
+			hr = D3DGetBlobPart(pCSBlob->GetBufferPointer(), pCSBlob->GetBufferSize(), D3D_BLOB_ROOT_SIGNATURE, 0, &pRSBlob);
+			if (FAILED(hr))
+			{
+				ELOG("Error : D3DGetBlobPart Failed. path = %ls", csPath.c_str());
+				return false;
+			}
+
+			if (!m_ClearClasAddressCountRootSig.Init(m_pDevice.Get(), pRSBlob))
+			{
+				ELOG("Error : RootSignature::Init() Failed.");
+				return false;
+			}
+
+			D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
+			desc.pRootSignature = m_ClearClasAddressCountRootSig.GetPtr();
+			desc.CS.pShaderBytecode = pCSBlob->GetBufferPointer();
+			desc.CS.BytecodeLength = pCSBlob->GetBufferSize();
+			desc.NodeMask = 0;
+			desc.CachedPSO.pCachedBlob = nullptr;
+			desc.CachedPSO.CachedBlobSizeInBytes = 0;
+			desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+
+			hr = m_pDevice->CreateComputePipelineState(
+				&desc,
+				IID_PPV_ARGS(m_pClearClasAddressCountPSO.GetAddressOf())
+			);
+			if (FAILED(hr))
+			{
+				ELOG("Error : ID3D12Device::CreateComputePipelineState Failed. retcode = 0x%x", hr);
+				return false;
+			}
 		}
 
-		ComPtr<ID3DBlob> pRSBlob;
-		hr = D3DGetBlobPart(pCSBlob->GetBufferPointer(), pCSBlob->GetBufferSize(), D3D_BLOB_ROOT_SIGNATURE, 0, &pRSBlob);
-		if (FAILED(hr))
+		// DXR CLAS ClasAddressのMeshごとの再配置用ルートシグニチャとパイプラインステートの生成
 		{
-			ELOG("Error : D3DGetBlobPart Failed. path = %ls", csPath.c_str());
-			return false;
-		}
+			std::wstring csPath;
+			if (!SearchFilePath(L"ScatterClasAddressesPerMeshCS.cso", csPath))
+			{
+				ELOG("Error : Mesh Shader Not Found");
+				return false;
+			}
 
-		if (!m_BuildCLASArgsRootSig.Init(m_pDevice.Get(), pRSBlob))
-		{
-			ELOG("Error : RootSignature::Init() Failed.");
-			return false;
-		}
+			ComPtr<ID3DBlob> pCSBlob;
 
-		D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
-		desc.pRootSignature = m_BuildCLASArgsRootSig.GetPtr();
-		desc.CS.pShaderBytecode = pCSBlob->GetBufferPointer();
-		desc.CS.BytecodeLength = pCSBlob->GetBufferSize();
-		desc.NodeMask = 0;
-		desc.CachedPSO.pCachedBlob = nullptr;
-		desc.CachedPSO.CachedBlobSizeInBytes = 0;
-		desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+			HRESULT hr = D3DReadFileToBlob(csPath.c_str(), pCSBlob.GetAddressOf());
+			if (FAILED(hr))
+			{
+				ELOG("Error : D3DReadFileToBlob Failed. path = %ls", csPath.c_str());
+				return false;
+			}
 
-		hr = m_pDevice->CreateComputePipelineState(
-			&desc,
-			IID_PPV_ARGS(m_pBuildCLASArgsPSO.GetAddressOf())
-		);
-		if (FAILED(hr))
-		{
-			ELOG("Error : ID3D12Device::CreateComputePipelineState Failed. retcode = 0x%x", hr);
-			return false;
+			ComPtr<ID3DBlob> pRSBlob;
+			hr = D3DGetBlobPart(pCSBlob->GetBufferPointer(), pCSBlob->GetBufferSize(), D3D_BLOB_ROOT_SIGNATURE, 0, &pRSBlob);
+			if (FAILED(hr))
+			{
+				ELOG("Error : D3DGetBlobPart Failed. path = %ls", csPath.c_str());
+				return false;
+			}
+
+			if (!m_ScatterClasAddressesPerMeshRootSig.Init(m_pDevice.Get(), pRSBlob))
+			{
+				ELOG("Error : RootSignature::Init() Failed.");
+				return false;
+			}
+
+			D3D12_COMPUTE_PIPELINE_STATE_DESC desc = {};
+			desc.pRootSignature = m_ScatterClasAddressesPerMeshRootSig.GetPtr();
+			desc.CS.pShaderBytecode = pCSBlob->GetBufferPointer();
+			desc.CS.BytecodeLength = pCSBlob->GetBufferSize();
+			desc.NodeMask = 0;
+			desc.CachedPSO.pCachedBlob = nullptr;
+			desc.CachedPSO.CachedBlobSizeInBytes = 0;
+			desc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+
+			hr = m_pDevice->CreateComputePipelineState(
+				&desc,
+				IID_PPV_ARGS(m_pScatterClasAddressesPerMeshPSO.GetAddressOf())
+			);
+			if (FAILED(hr))
+			{
+				ELOG("Error : ID3D12Device::CreateComputePipelineState Failed. retcode = 0x%x", hr);
+				return false;
+			}
 		}
 	}
 
@@ -6517,6 +6623,12 @@ void SampleApp::OnTerm()
 	m_pBuildCLASArgsPSO.Reset();
 	m_BuildCLASArgsRootSig.Term();
 
+	m_pClearClasAddressCountPSO.Reset();
+	m_ClearClasAddressCountRootSig.Term();
+
+	m_pScatterClasAddressesPerMeshPSO.Reset();
+	m_ScatterClasAddressesPerMeshRootSig.Term();
+
 	m_pDrawVBufferHWRasOpaquePSO.Reset();
 	m_pDrawVBufferHWRasMaskPSO.Reset();
 	m_DrawVBufferHWRasRootSig.Term();
@@ -6837,6 +6949,7 @@ void SampleApp::OnRender()
 			DoMeshletCulling(pCmd);
 			BuildCLASArgs(pCmd);
 			BuildCLAS(pCmd, pRTCmd);
+			ScatterClasAddressesPerMesh(pCmd);
 			BuildBLAS(pCmd, pRTCmd);
 		}
 
@@ -7379,6 +7492,61 @@ void SampleApp::BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList)
 	DirectX::TransitionResource(pCmdList, m_MeshManager.GetBuildDxrClasArgsBB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 }
 
+void SampleApp::ScatterClasAddressesPerMesh(ID3D12GraphicsCommandList* pCmdList)
+{
+	assert(m_useMeshlet && m_usePathTracing && m_useDxrCLAS);
+
+	{
+		::PIXScopedEvent(pCmdList, 0, L"ClearClasAddressCount");
+
+		DirectX::TransitionResource(pCmdList, m_MeshManager.GetClusterBlasArgsBB		().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+		DirectX::TransitionResource(pCmdList, m_MeshManager.GetDxrClasAddressesPerMeshBB().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+
+		pCmdList->SetComputeRootSignature(m_ClearClasAddressCountRootSig.GetPtr());
+		pCmdList->SetPipelineState(m_pClearClasAddressCountPSO.Get());
+
+		pCmdList->SetComputeRoot32BitConstant(0, static_cast<UINT>(m_MeshManager.GetMeshCount()), 0);
+		pCmdList->SetComputeRootDescriptorTable(1, m_MeshManager.GetClusterBlasArgsBB		().GetHandleUAV()->HandleGPU);
+
+		// シェーダ側と合わせている
+		constexpr size_t GROUP_SIZE = 64;
+		// グループ数は切り上げ
+		UINT groupCount = static_cast<UINT>((m_MeshManager.GetMeshCount() + GROUP_SIZE - 1) / GROUP_SIZE);
+		pCmdList->Dispatch(groupCount, 1, 1);
+
+		m_MeshManager.GetClusterBlasArgsBB().BarrierUAV(pCmdList);
+	}
+
+	{
+		::PIXScopedEvent(pCmdList, 0, L"ScatterClasAddressesPerMesh");
+
+		DirectX::TransitionResource(pCmdList, m_MeshManager.GetCLASDestAddressBB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+
+		pCmdList->SetComputeRootSignature(m_ScatterClasAddressesPerMeshRootSig.GetPtr());
+		pCmdList->SetPipelineState(m_pScatterClasAddressesPerMeshPSO.Get());
+
+		pCmdList->SetComputeRootDescriptorTable(0, m_MeshManager.GetMeshletMeshMaterialTableSB().GetHandleSRV()->HandleGPU);
+		pCmdList->SetComputeRootDescriptorTable(1, m_MeshManager.GetDrawMeshletIndirectArgBB().GetHandleSRV()->HandleGPU);
+		pCmdList->SetComputeRootDescriptorTable(2, m_MeshManager.GetDrawMeshletIndicesBB().GetHandleSRV()->HandleGPU);
+		pCmdList->SetComputeRootDescriptorTable(3, m_MeshManager.GetCLASDestAddressBB().GetHandleSRV()->HandleGPU);
+		pCmdList->SetComputeRootDescriptorTable(4, m_MeshManager.GetClusterBlasArgsBB().GetHandleUAV()->HandleGPU);
+		pCmdList->SetComputeRootDescriptorTable(5, m_MeshManager.GetDxrClasAddressesPerMeshBB().GetHandleUAV()->HandleGPU);
+
+		// シェーダ側と合わせている
+		constexpr size_t GROUP_SIZE = 64;
+		// グループ数は切り上げ
+		UINT groupCount = static_cast<UINT>((m_MeshManager.GetMeshletCount() + GROUP_SIZE - 1) / GROUP_SIZE);
+		pCmdList->Dispatch(groupCount, 1, 1);
+
+		m_MeshManager.GetClusterBlasArgsBB().BarrierUAV(pCmdList);
+		m_MeshManager.GetDxrClasAddressesPerMeshBB().BarrierUAV(pCmdList);
+
+		DirectX::TransitionResource(pCmdList, m_MeshManager.GetClusterBlasArgsBB		().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		DirectX::TransitionResource(pCmdList, m_MeshManager.GetDxrClasAddressesPerMeshBB().GetResource(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+		DirectX::TransitionResource(pCmdList, m_MeshManager.GetCLASDestAddressBB().GetResource(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+	}
+}
+
 void SampleApp::BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandListRaytracing2* pRTCmdList)
 {
 	assert(m_useMeshlet && m_usePathTracing && m_useDxrCLAS);
@@ -7389,7 +7557,7 @@ void SampleApp::BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandList
 	D3D12_RTAS_OPERATION_INPUTS clasBuildOpInputs = {};
 
 	m_MeshManager.CreateBuildCLASOperationInputs(clasTrianglesInputsDesc, clasBuildOpInputs);
-
+	
 	D3D12_RTAS_BATCHED_OPERATION_DATA batchOpData = {};
 	batchOpData.AddressResolutionFlags = D3D12_RTAS_OPERATION_ADDRESS_RESOLUTION_FLAG_NONE;
 	batchOpData.BatchResultData = m_MeshManager.GetCLASResultBB().GetResource()->GetGPUVirtualAddress();

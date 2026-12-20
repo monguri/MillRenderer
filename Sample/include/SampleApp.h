@@ -68,6 +68,10 @@ private:
 	RootSignature m_MeshletCullingRootSig;
 	ComPtr<ID3D12PipelineState> m_pBuildCLASArgsPSO;
 	RootSignature m_BuildCLASArgsRootSig;
+	ComPtr<ID3D12PipelineState> m_pClearClasAddressCountPSO;
+	RootSignature m_ClearClasAddressCountRootSig;
+	ComPtr<ID3D12PipelineState> m_pScatterClasAddressesPerMeshPSO;
+	RootSignature m_ScatterClasAddressesPerMeshRootSig;
 	ComPtr<ID3D12PipelineState> m_pDrawVBufferSWRasOpaquePSO;
 	ComPtr<ID3D12PipelineState> m_pDrawVBufferSWRasMaskPSO;
 	RootSignature m_DrawVBufferSWRasRootSig;
@@ -273,6 +277,7 @@ private:
 	void DrawVolumetricCloud(ID3D12GraphicsCommandList* pCmdList);
 	void DoMeshletCulling(ID3D12GraphicsCommandList* pCmdList);
 	void BuildCLASArgs(ID3D12GraphicsCommandList* pCmdList);
+	void ScatterClasAddressesPerMesh(ID3D12GraphicsCommandList* pCmdList);
 	void BuildCLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandListRaytracing2* pRTCmdList);
 	void BuildBLAS(ID3D12GraphicsCommandList* pCmdList, ID3D12CommandListRaytracing2* pRTCmdList);
 	void DrawVBuffer(ID3D12GraphicsCommandList* pCmdList);

@@ -2738,6 +2738,11 @@ const Resource& MeshManager::GetBuildDxrClasArgsBB() const
 	return m_BuildDxrClasArgsBB;
 }
 
+const Resource& MeshManager::GetClusterBlasArgsBB() const
+{
+	return m_ClusterBlasArgsBB;
+}
+
 const Resource& MeshManager::GetDxrClasAddressesPerMeshBB() const
 {
 	return m_DxrClasAddressesPerMeshBB;
