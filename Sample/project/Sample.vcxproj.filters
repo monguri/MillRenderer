@@ -195,10 +195,10 @@
     <FxCompile Include="..\res\BuildCLASArgsCS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
-    <FxCompile Include="..\res\ScatterClasAddressesPerMesh.hlsl">
+    <FxCompile Include="..\res\ScatterClasAddressesPerMeshCS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
-    <FxCompile Include="..\res\ClearClasAddressCount.hlsl">
+    <FxCompile Include="..\res\ClearClasAddressCountCS.hlsl">
       <Filter>リソース ファイル</Filter>
     </FxCompile>
   </ItemGroup>
