@@ -30,6 +30,7 @@ void main(uint3 dtid : SV_DispatchThreadID)
 		return;
 	}
 
-	// 16bytes/meshAæ“ª4byte‚ªClasAddressCount
+	//static_assert(sizeof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS) == 16);
+	//static_assert(offsetof(D3D12_RTAS_OPERATION_BUILD_BLAS_FROM_CLAS_ARGS, ClasAddressCount) == 0);
 	RWClusterBlasArgsBB.Store(meshIdx * 16, 0);
 }
