@@ -118,8 +118,8 @@ void main(uint3 dtid : SV_DispatchThreadID)
     RWBuildCLASArgsBB.Store(base + 20, packTwoU16toU32(clasMeshData.vertexBufferStride, clasMeshData.indexBufferStride));
     RWBuildCLASArgsBB.Store(base + 24, 0);
     RWBuildCLASArgsBB.Store(base + 28, packTwoU16toU32(clasMeshData.positionTruncateBits, 0)	);
-    RWBuildCLASArgsBB.Store2(base + 32, splitAddress(clasMeshData.vertexBufferAddress + ClasInputDataSB[meshletIdx].vertexBufferOffset).x);
-    RWBuildCLASArgsBB.Store2(base + 40, splitAddress(clasMeshData.indexBufferAddress + ClasInputDataSB[meshletIdx].indexBufferOffset).x);
+    RWBuildCLASArgsBB.Store2(base + 32, splitAddress(clasMeshData.vertexBufferAddress + ClasInputDataSB[meshletIdx].vertexBufferOffset));
+    RWBuildCLASArgsBB.Store2(base + 40, splitAddress(clasMeshData.indexBufferAddress + ClasInputDataSB[meshletIdx].indexBufferOffset));
     RWBuildCLASArgsBB.Store2(base + 48, uint2(0, 0));
     RWBuildCLASArgsBB.Store2(base + 56, uint2(0, 0));
     RWBuildCLASArgsBB.Store2(base + 64, uint2(0, 0));
